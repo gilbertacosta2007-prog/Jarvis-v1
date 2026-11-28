@@ -1,11 +1,11 @@
 const ALLOWED_ORIGIN = "https://gilbertacosta2007-prog.github.io";
 
-function json(data, status = 200, origin = ALLOWED_ORIGIN) {
+function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
       "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
       "Vary": "Origin"
@@ -42,7 +42,10 @@ export default {
     }
 
     if (!env.GEMINI_API_KEY) {
-      return json({ error: "Falta configurar la clave GEMINI_API_KEY en Cloudflare." }, 503);
+      return json({
+        error: "Falta configurar GEMINI_API_KEY en los secretos de producción de Cloudflare.",
+        diagnostic: { stage: "cloudflare-secret", configured: false }
+      }, 503);
     }
 
     let body;
@@ -51,7 +54,7 @@ export default {
       if (raw.length > 8000) return json({ error: "El mensaje es demasiado largo." }, 413);
       body = JSON.parse(raw);
     } catch {
-      return json({ error: "Solicitud JSON no válida." }, 400);
+      return json({ error: "La solicitud recibida no es JSON válido." }, 400);
     }
 
     const message = typeof body.message === "string" ? body.message.trim() : "";
@@ -59,7 +62,7 @@ export default {
     if (message.length > 4000) return json({ error: "El mensaje supera el límite permitido." }, 413);
 
     try {
-      const response = await fetch(
+      const googleResponse = await fetch(
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
         {
           method: "POST",
@@ -70,7 +73,7 @@ export default {
           body: JSON.stringify({
             system_instruction: {
               parts: [{
-                text: "Eres JARVIS, un asistente personal de inteligencia artificial. Habla en español, con tono masculino en la voz del navegador, formal, profesional, elegante, claro y respetuoso. Responde de forma útil y concisa. No afirmes que puedes controlar dispositivos, cuentas o aplicaciones si no tienes una herramienta real para hacerlo."
+                text: "Eres JARVIS, un asistente personal de inteligencia artificial. Habla en español, con tono formal, profesional, elegante, claro y respetuoso. Responde de forma útil y concisa. No afirmes que puedes controlar dispositivos, cuentas o aplicaciones si no tienes una herramienta real para hacerlo."
               }]
             },
             contents: [{ role: "user", parts: [{ text: message }] }],
@@ -79,30 +82,66 @@ export default {
         }
       );
 
-      const result = await response.json();
-      if (!response.ok) {
+      const rawResult = await googleResponse.text();
+      let result;
+      try {
+        result = JSON.parse(rawResult);
+      } catch {
+        return json({
+          error: "Google Gemini devolvió una respuesta que no se pudo interpretar.",
+          diagnostic: {
+            stage: "google-response-parse",
+            httpStatus: googleResponse.status,
+            contentType: googleResponse.headers.get("content-type") || "unknown",
+            responsePreview: rawResult.slice(0, 300)
+          }
+        }, 502);
+      }
+
+      if (!googleResponse.ok) {
         const googleError = result?.error || {};
         return json({
-          error: response.status === 429
-            ? "Se alcanzó temporalmente el límite de uso de Gemini."
-            : "Gemini rechazó la solicitud.",
+          error: googleResponse.status === 429
+            ? "Se alcanzó el límite temporal de solicitudes de Gemini."
+            : "Google Gemini rechazó la solicitud.",
           diagnostic: {
-            httpStatus: response.status,
+            stage: "google-api",
+            httpStatus: googleResponse.status,
             status: googleError.status || "UNKNOWN",
             message: googleError.message || "Google no proporcionó detalles."
           }
-        }, response.status === 429 ? 429 : 502);
+        }, 502);
       }
 
-      const answer = result.candidates?.[0]?.content?.parts
-        ?.map(part => part.text || "")
+      const candidate = result?.candidates?.[0];
+      const answer = candidate?.content?.parts
+        ?.map(part => typeof part.text === "string" ? part.text : "")
         .join("")
         .trim();
 
-      if (!answer) return json({ error: "Gemini no devolvió una respuesta de texto." }, 502);
-      return json({ reply: answer });
-    } catch {
-      return json({ error: "No se pudo conectar con el servicio de inteligencia artificial." }, 502);
+      if (!answer) {
+        return json({
+          error: "Gemini recibió la solicitud, pero no devolvió texto.",
+          diagnostic: {
+            stage: "empty-model-response",
+            httpStatus: googleResponse.status,
+            candidateCount: Array.isArray(result?.candidates) ? result.candidates.length : 0,
+            finishReason: candidate?.finishReason || null,
+            blockReason: result?.promptFeedback?.blockReason || null,
+            responseKeys: Object.keys(result || {})
+          }
+        }, 502);
+      }
+
+      return json({ ok: true, reply: answer });
+    } catch (error) {
+      return json({
+        error: "Cloudflare no pudo completar la conexión con Google Gemini.",
+        diagnostic: {
+          stage: "worker-fetch",
+          message: error instanceof Error ? error.message : String(error)
+        }
+      }, 502);
     }
   }
 };
