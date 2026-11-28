@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#061426">
+  <meta name="description" content="JARVIS AI — asistente personal inteligente">
+  <title>JARVIS AI</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">J</span><div><strong>J.A.R.V.I.S</strong><small>PERSONAL INTELLIGENCE SYSTEM</small></div></div>
+      <span class="status"><i></i> SISTEMA EN LÍNEA</span>
+    </header>
+    <section class="hero">
+      <div class="eyebrow">ASISTENTE PERSONAL · VERSIÓN 0.1</div>
+      <div class="reactor" id="reactor" aria-label="Núcleo de JARVIS"><div class="reactor-core"></div><span class="orbit orbit-a"></span><span class="orbit orbit-b"></span></div>
+      <h1>Buenos días.</h1>
+      <p class="subtitle">A su disposición. ¿En qué puedo asistirle?</p>
+      <div class="state" id="state">EN ESPERA</div>
+    </section>
+    <section class="console">
+      <div class="console-head"><span>TERMINAL DE COMUNICACIÓN</span><span>SECURE CHANNEL</span></div>
+      <div id="messages" class="messages" aria-live="polite">
+        <div class="message jarvis"><b>JARVIS</b><p>Sistemas inicializados. La interfaz está operativa. La conexión con inteligencia artificial se incorporará en la siguiente fase.</p></div>
+      </div>
+      <form id="chat-form" class="composer">
+        <input id="prompt" type="text" autocomplete="off" placeholder="Escriba una instrucción..." aria-label="Escriba un mensaje">
+        <button class="send" type="submit">ENVIAR</button>
+      </form>
+      <div class="controls"><button id="mic" class="secondary" type="button">🎙 ACTIVAR VOZ</button><button id="speak" class="secondary" type="button">🔊 VOZ: ACTIVADA</button><span id="voice-status">Entrada de texto disponible</span></div>
+    </section>
+    <footer>JARVIS AI · PROTOTIPO EN DESARROLLO <span>INTERFAZ EXPERIMENTAL</span></footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
