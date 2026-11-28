@@ -81,10 +81,16 @@ export default {
 
       const result = await response.json();
       if (!response.ok) {
+        const googleError = result?.error || {};
         return json({
           error: response.status === 429
-            ? "Se alcanzó temporalmente el límite de uso de Gemini. Inténtelo más tarde."
-            : "Gemini no pudo procesar la solicitud. Revise la configuración de la API."
+            ? "Se alcanzó temporalmente el límite de uso de Gemini."
+            : "Gemini rechazó la solicitud.",
+          diagnostic: {
+            httpStatus: response.status,
+            status: googleError.status || "UNKNOWN",
+            message: googleError.message || "Google no proporcionó detalles."
+          }
         }, response.status === 429 ? 429 : 502);
       }
 
