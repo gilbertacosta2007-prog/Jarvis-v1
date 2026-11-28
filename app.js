@@ -45,7 +45,12 @@ async function respond(text) {
       body: JSON.stringify({ message: text })
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'No se pudo obtener una respuesta.');
+    if (!response.ok) {
+      const diagnostic = data.diagnostic
+        ? ` (HTTP ${data.diagnostic.httpStatus}; ${data.diagnostic.status}: ${data.diagnostic.message})`
+        : '';
+      throw new Error((data.error || 'No se pudo obtener una respuesta.') + diagnostic);
+    }
     const answer = data.reply || 'No se recibió una respuesta válida.';
     addMessage('jarvis', answer);
     state.textContent = 'RESPUESTA GENERADA';
