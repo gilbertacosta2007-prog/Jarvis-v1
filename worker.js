@@ -65,25 +65,32 @@ export default {
       // Reintenta únicamente los errores 503 de saturación temporal de Gemini.
       let googleResponse;
       for (let attempt = 0; attempt < 3; attempt++) {
-        googleResponse = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": env.GEMINI_API_KEY
-          },
-          body: JSON.stringify({
-            system_instruction: {
-              parts: [{
-                text: "Eres JARVIS, un asistente personal de inteligencia artificial. Habla en español, con tono formal, profesional, elegante, claro y respetuoso. Responde de forma útil y concisa. No afirmes que puedes controlar dispositivos, cuentas o aplicaciones si no tienes una herramienta real para hacerlo."
-              }]
-            },
-            contents: [{ role: "user", parts: [{ text: message }] }],
-            generationConfig: { temperature: 0.7, maxOutputTokens: 700 }
-          })
+        const geminiController = new AbortController();
+        const geminiTimeout = setTimeout(() => geminiController.abort(), 18000);
+        try {
+          googleResponse = await fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-goog-api-key": env.GEMINI_API_KEY
+              },
+              body: JSON.stringify({
+                system_instruction: {
+                  parts: [{
+                    text: "Eres JARVIS, un asistente personal de inteligencia artificial. Habla en español, con tono formal, profesional, elegante, claro y respetuoso. Responde de forma útil y concisa. No afirmes que puedes controlar dispositivos, cuentas o aplicaciones si no tienes una herramienta real para hacerlo."
+                  }]
+                },
+                contents: [{ role: "user", parts: [{ text: message }] }],
+                generationConfig: { temperature: 0.7, maxOutputTokens: 700 }
+              }),
+              signal: geminiController.signal
+            }
+          );
+        } finally {
+          clearTimeout(geminiTimeout);
         }
-      );
         if (googleResponse.status !== 503 || attempt === 2) break;
         const delayMs = 1000 * (2 ** attempt) + Math.floor(Math.random() * 400);
         await new Promise(resolve => setTimeout(resolve, delayMs));
@@ -142,10 +149,13 @@ export default {
 
       return json({ ok: true, reply: answer });
     } catch (error) {
+      const timedOut = error instanceof Error && error.name === "AbortError";
       return json({
-        error: "Cloudflare no pudo completar la conexión con Google Gemini.",
+        error: timedOut
+          ? "Google Gemini tardó más de 18 segundos en responder."
+          : "Cloudflare no pudo completar la conexión con Google Gemini.",
         diagnostic: {
-          stage: "worker-fetch",
+          stage: timedOut ? "google-timeout" : "worker-fetch",
           message: error instanceof Error ? error.message : String(error)
         }
       }, 502);
