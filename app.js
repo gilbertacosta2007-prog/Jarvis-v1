@@ -7,7 +7,7 @@ const voiceStatus = document.getElementById('voice-status');
 const micButton = document.getElementById('mic');
 const speakButton = document.getElementById('speak');
 
-const API_URL = 'https://jarvis-ia-core.gilbertacosta2007.workers.dev';
+const API_URL = 'https://jarvis-v1.gilbertacosta2007.workers.dev';
 let voiceEnabled = true;
 let busy = false;
 
