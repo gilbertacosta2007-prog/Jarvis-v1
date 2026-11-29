@@ -39,11 +39,19 @@ async function respond(text) {
   state.textContent = 'PROCESANDO';
   voiceStatus.textContent = 'Conectando con JARVIS AI...';
   try {
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: text })
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+    let response;
+    try {
+      response = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text }),
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
     const data = await response.json();
     if (!response.ok) {
       const diagnostic = data.diagnostic
@@ -57,7 +65,9 @@ async function respond(text) {
     voiceStatus.textContent = 'Conexión con IA activa';
     speak(answer);
   } catch (error) {
-    const message = error.message || 'No se pudo conectar con JARVIS.';
+    const message = error.name === 'AbortError'
+      ? 'La solicitud tardó más de 30 segundos. El servidor o Gemini no está respondiendo; vuelva a intentarlo más tarde.'
+      : (error.message || 'No se pudo conectar con JARVIS.');
     addMessage('jarvis', message);
     state.textContent = 'ERROR DE CONEXIÓN';
     voiceStatus.textContent = 'Revise la conexión del servidor.';
