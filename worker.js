@@ -62,7 +62,10 @@ export default {
     if (message.length > 4000) return json({ error: "El mensaje supera el límite permitido." }, 413);
 
     try {
-      const googleResponse = await fetch(
+      // Reintenta únicamente los errores 503 de saturación temporal de Gemini.
+      let googleResponse;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        googleResponse = await fetch(
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
         {
           method: "POST",
@@ -81,6 +84,10 @@ export default {
           })
         }
       );
+        if (googleResponse.status !== 503 || attempt === 2) break;
+        const delayMs = 1000 * (2 ** attempt) + Math.floor(Math.random() * 400);
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+      }
 
       const rawResult = await googleResponse.text();
       let result;
