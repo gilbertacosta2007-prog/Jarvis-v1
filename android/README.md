@@ -20,3 +20,11 @@ Este directorio inicia la versión Android nativa de JARVIS. Se mantiene separad
 
 ## Construcción
 El workflow de GitHub Actions compila un APK de depuración. No se deben guardar claves API en el repositorio. La clave de Gemini debe permanecer en el Worker.
+
+
+## Motor multimodelo FreeLLMAPI
+La app Android ahora implementa un cliente OpenAI-compatible para `POST /v1/chat/completions`. Usa el modelo `auto` para que el router seleccione proveedores y aplique su fallback. La URL del servidor y la clave unificada se configuran dentro de la app; la clave se cifra con Android Keystore y no se incluye en Git.
+
+FreeLLMAPI no es una API pública alojada automáticamente: debe ejecutarse en un equipo o en Termux en el mismo teléfono. En Termux, sigue la guía oficial del proyecto y deja el servidor activo. La URL predeterminada para la app en el mismo teléfono es `http://127.0.0.1:3001/v1`. Genera la clave unificada desde la página Keys del panel de FreeLLMAPI.
+
+La app no almacena ni solicita las claves individuales de Google, Groq u otros proveedores. Esas se configuran directamente en FreeLLMAPI.
