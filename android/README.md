@@ -1,30 +1,31 @@
 # JARVIS para Android
 
-Este directorio inicia la versión Android nativa de JARVIS. Se mantiene separada del prototipo web actual.
+Aplicación Android nativa de JARVIS, desarrollada con Kotlin y Jetpack Compose.
 
-## Estado: etapa 1 — base de la aplicación
-- Proyecto Android nativo con Kotlin y Jetpack Compose.
-- Pantalla inicial futurista.
-- Identificador: `com.jarvis.assistant`.
-- Android mínimo: 8.0 (API 26).
-- No contiene claves API ni permisos sensibles todavía.
+## Conexión directa con Google Gemini
 
-## Próximos módulos
-1. Motor de conversación conectado al Worker seguro de Gemini.
-2. Voz: reconocimiento y síntesis.
-3. Activación por palabra clave, sujeta a las restricciones de Android y al consumo de batería.
-4. Memoria local con controles para consultar y borrar datos.
-5. Captura de pantalla mediante MediaProjection, siempre iniciada con permiso del usuario.
-6. Automatización mediante AccessibilityService, activada explícitamente por el usuario.
-7. Confirmación obligatoria antes de enviar, comprar, borrar o cambiar ajustes sensibles.
+La aplicación Android realiza las solicitudes directamente a la API REST de Gemini (generateContent) mediante HTTPS. No necesita Cloudflare Worker, FreeLLMAPI, Node.js ni Termux para conversar con el modelo.
+
+En el primer uso, abre CONFIGURAR CLAVE API e introduce tu clave de Gemini. La clave se cifra en el dispositivo con AES-GCM y una clave generada y protegida por Android Keystore. El texto de la clave no se guarda en SharedPreferences ni en el repositorio. Puedes eliminarla desde la misma pantalla de configuración.
+
+Modelo configurado: gemini-3.8-flash.
+
+## Aviso de seguridad importante
+
+El cifrado local protege la clave almacenada en reposo, pero no convierte una clave de API incluida o utilizada por una aplicación cliente en un secreto imposible de extraer. Una persona con control técnico del dispositivo, acceso al proceso de la app o una versión modificada podría recuperar o reutilizar la clave. No compartas el APK con otras personas si utiliza tu clave personal; revisa periódicamente el uso y las cuotas en Google AI Studio. No publiques la clave en GitHub, capturas, mensajes ni registros.
+
+La aplicación envía la clave directamente a Google mediante HTTPS en el encabezado x-goog-api-key. No la envía a Cloudflare. No habilites facturación ni límites de gasto sin revisarlo con tu padre, madre o tutor.
 
 ## Construcción
-El workflow de GitHub Actions compila un APK de depuración. No se deben guardar claves API en el repositorio. La clave de Gemini debe permanecer en el Worker.
 
+GitHub Actions compila la variante APK de depuración. La app requiere Android 8.0 (API 26) o posterior.
 
-## Motor multimodelo FreeLLMAPI
-La app Android ahora implementa un cliente OpenAI-compatible para `POST /v1/chat/completions`. Usa el modelo `auto` para que el router seleccione proveedores y aplique su fallback. La URL del servidor y la clave unificada se configuran dentro de la app; la clave se cifra con Android Keystore y no se incluye en Git.
+## Próximas etapas
 
-FreeLLMAPI no es una API pública alojada automáticamente: debe ejecutarse en un equipo o en Termux en el mismo teléfono. En Termux, sigue la guía oficial del proyecto y deja el servidor activo. La URL predeterminada para la app en el mismo teléfono es `http://127.0.0.1:3001/v1`. Genera la clave unificada desde la página Keys del panel de FreeLLMAPI.
-
-La app no almacena ni solicita las claves individuales de Google, Groq u otros proveedores. Esas se configuran directamente en FreeLLMAPI.
+1. Probar la conversación de texto con Gemini desde el teléfono.
+2. Añadir reconocimiento y síntesis de voz.
+3. Evaluar activación por palabra clave, teniendo en cuenta batería y restricciones de Android.
+4. Añadir memoria local con controles para consultar y borrar datos.
+5. Implementar captura de pantalla mediante MediaProjection, siempre con permiso del usuario.
+6. Implementar automatización mediante AccessibilityService, activada explícitamente por el usuario.
+7. Solicitar confirmación antes de enviar, comprar, borrar o modificar ajustes sensibles.
