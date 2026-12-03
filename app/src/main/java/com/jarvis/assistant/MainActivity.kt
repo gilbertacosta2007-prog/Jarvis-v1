@@ -213,64 +213,98 @@ private fun JarvisScreen() {
 
 private fun askGemini(message: String, apiKey: String): String {
     val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$GEMINI_MODEL:generateContent"
-    val connection = URL(endpoint).openConnection() as HttpURLConnection
-    try {
-        connection.requestMethod = "POST"
-        connection.connectTimeout = 15000
-        connection.readTimeout = 60000
-        connection.doOutput = true
-        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-        connection.setRequestProperty("x-goog-api-key", apiKey)
-
-        val parts = JSONArray().put(JSONObject().put("text", message))
-        val contents = JSONArray().put(JSONObject().put("role", "user").put("parts", parts))
-        val systemInstruction = JSONObject().put(
-            "parts",
-            JSONArray().put(
-                JSONObject().put(
-                    "text",
-                    "Eres JARVIS, un asistente personal de IA. Responde en español salvo que te pidan otro idioma. Mantén un tono formal, elegante, claro y profesional. Sé útil y honesto sobre tus capacidades."
-                )
+    val systemInstruction = JSONObject().put(
+        "parts",
+        JSONArray().put(
+            JSONObject().put(
+                "text",
+                "Eres JARVIS, un asistente personal de IA. Responde en español salvo que te pidan otro idioma. Mantén un tono formal, elegante, claro y profesional. Sé útil y honesto sobre tus capacidades."
             )
         )
-        val payload = JSONObject()
-            .put("systemInstruction", systemInstruction)
-            .put("contents", contents)
-            .put("generationConfig", JSONObject().put("temperature", 0.7).put("maxOutputTokens", 1024))
+    )
+    val payload = JSONObject()
+        .put("systemInstruction", systemInstruction)
+        .put(
+            "contents",
+            JSONArray().put(
+                JSONObject()
+                    .put("role", "user")
+                    .put("parts", JSONArray().put(JSONObject().put("text", message)))
+            )
+        )
+        .put("generationConfig", JSONObject().put("temperature", 0.7).put("maxOutputTokens", 1024))
+        .toString()
 
-        connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+    val retryableStatuses = setOf(429, 500, 502, 503, 504)
+    val maxAttempts = 3
 
-        val status = connection.responseCode
-        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-        val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-        val json = runCatching { JSONObject(body) }.getOrElse {
-            throw IllegalStateException("Google devolvió una respuesta no válida (HTTP $status).")
-        }
+    for (attempt in 1..maxAttempts) {
+        val connection = URL(endpoint).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 20000
+            connection.readTimeout = 45000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            connection.setRequestProperty("x-goog-api-key", apiKey)
+            connection.setRequestProperty("Accept", "application/json")
 
-        if (status !in 200..299) {
-            val detail = json.optJSONObject("error")?.optString("message")
-                ?.takeIf { it.isNotBlank() } ?: "Error HTTP $status"
-            throw IllegalStateException("Gemini rechazó la solicitud (HTTP $status): $detail")
-        }
+            connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
 
-        val candidates = json.optJSONArray("candidates")
-        val candidate = candidates?.optJSONObject(0)
-        val responseParts = candidate?.optJSONObject("content")?.optJSONArray("parts")
-        val reply = buildString {
-            if (responseParts != null) {
-                for (i in 0 until responseParts.length()) {
-                    val part = responseParts.optJSONObject(i)
-                    val text = part?.optString("text").orEmpty()
-                    if (text.isNotBlank()) {
-                        if (isNotEmpty()) append("\n")
-                        append(text)
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+
+            if (status in retryableStatuses && attempt < maxAttempts) {
+                val retryAfterSeconds = connection.getHeaderField("Retry-After")
+                    ?.trim()
+                    ?.toLongOrNull()
+                val delayMs = ((retryAfterSeconds?.times(1000L)) ?: (1000L * attempt * attempt))
+                    .coerceIn(1000L, 8000L)
+                Thread.sleep(delayMs)
+                continue
+            }
+
+            val json = runCatching { JSONObject(body) }.getOrElse {
+                if (status == 503) {
+                    throw IllegalStateException("Google Gemini está temporalmente saturado (HTTP 503). JARVIS lo intentó $maxAttempts veces. Puedes seguir usando los comandos locales.")
+                }
+                throw IllegalStateException("Google devolvió una respuesta no válida (HTTP $status).")
+            }
+
+            if (status !in 200..299) {
+                val detail = json.optJSONObject("error")?.optString("message")
+                    ?.takeIf { it.isNotBlank() } ?: "Google no proporcionó detalles."
+                val message = when (status) {
+                    503 -> "Google Gemini sigue temporalmente saturado (HTTP 503) después de $maxAttempts intentos."
+                    429 -> "Se alcanzó el límite temporal de solicitudes de Gemini (HTTP 429). Espera un poco antes de volver a intentarlo."
+                    400, 403 -> "Google rechazó la solicitud (HTTP $status). Comprueba la configuración de la API y los permisos."
+                    else -> "Gemini devolvió un error HTTP $status."
+                }
+                throw IllegalStateException("$message Detalle: $detail")
+            }
+
+            val candidates = json.optJSONArray("candidates")
+            val candidate = candidates?.optJSONObject(0)
+            val responseParts = candidate?.optJSONObject("content")?.optJSONArray("parts")
+            val reply = buildString {
+                if (responseParts != null) {
+                    for (i in 0 until responseParts.length()) {
+                        val part = responseParts.optJSONObject(i)
+                        val text = part?.optString("text").orEmpty()
+                        if (text.isNotBlank()) {
+                            if (isNotEmpty()) append("\\n")
+                            append(text)
+                        }
                     }
                 }
             }
+            return reply.takeIf { it.isNotBlank() }
+                ?: "Gemini no devolvió texto. Puede que la respuesta haya sido bloqueada o que no hubiera contenido disponible."
+        } finally {
+            connection.disconnect()
         }
-        return reply.takeIf { it.isNotBlank() }
-            ?: "Gemini no devolvió texto. Puede que la respuesta haya sido bloqueada o que no hubiera contenido disponible."
-    } finally {
-        connection.disconnect()
     }
+
+    throw IllegalStateException("No se pudo completar la conexión con Gemini. Los comandos locales de JARVIS siguen disponibles.")
 }
