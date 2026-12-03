@@ -51,7 +51,9 @@ private fun JarvisScreen() {
     val background = Color(0xFF050B14)
     val cyan = Color(0xFF54E7FF)
     var prompt by remember { mutableStateOf("") }
-    var answer by remember { mutableStateOf("Sistemas en espera. Configura tu clave de Gemini para iniciar.") }
+    var answer by remember {
+        mutableStateOf("Modo local disponible. Puedo consultar la hora, fecha, batería, hacer cálculos y abrir algunos ajustes sin Gemini.")
+    }
     var busy by remember { mutableStateOf(false) }
     var hasApiKey by remember { mutableStateOf(keyStore.hasKey()) }
     var showSettings by remember { mutableStateOf(false) }
@@ -88,15 +90,15 @@ private fun JarvisScreen() {
                 }
                 Spacer(Modifier.height(24.dp))
                 Text(
-                    if (hasApiKey) "GEMINI CONFIGURADO" else "FALTA CONFIGURAR GEMINI",
-                    color = if (hasApiKey) Color(0xFF70F0B0) else Color(0xFFFFC36B),
+                    if (hasApiKey) "GEMINI + MODO LOCAL" else "MODO LOCAL DISPONIBLE",
+                    color = Color(0xFF70F0B0),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 1.5.sp
                 )
                 Spacer(Modifier.height(12.dp))
                 TextButton(onClick = { apiKeyInput = ""; showSettings = true }) {
-                    Text("CONFIGURAR CLAVE API", color = cyan)
+                    Text(if (hasApiKey) "CONFIGURAR CLAVE API" else "CONECTAR GEMINI (OPCIONAL)", color = cyan)
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("CONSULTAR A JARVIS", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
@@ -104,31 +106,39 @@ private fun JarvisScreen() {
                     value = prompt,
                     onValueChange = { prompt = it },
                     label = { Text("Escribe tu mensaje") },
-                    placeholder = { Text("Hola, JARVIS...") },
+                    placeholder = { Text("Prueba: ¿qué hora es?") },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2
                 )
                 Button(
-                    enabled = !busy && prompt.isNotBlank() && hasApiKey,
+                    enabled = !busy && prompt.isNotBlank(),
                     onClick = {
                         val message = prompt.trim()
                         busy = true
                         prompt = ""
-                        answer = "Conectando directamente con Google Gemini..."
+                        answer = "JARVIS está analizando tu solicitud..."
                         scope.launch {
-                            answer = withContext(Dispatchers.IO) {
-                                runCatching {
-                                    val key = keyStore.readApiKey()
-                                        ?: throw IllegalStateException("Configura primero tu clave API.")
-                                    askGemini(message, key)
-                                }.getOrElse { it.message ?: "No se pudo completar la solicitud." }
+                            val localAnswer = runCatching { OfflineAssistant.handle(context, message) }
+                                .getOrElse { "No pude completar esa acción local: ${it.message ?: "error desconocido"}" }
+                            answer = if (localAnswer != null) {
+                                localAnswer
+                            } else if (!hasApiKey) {
+                                "Esa solicitud necesita conexión con Gemini. Las funciones locales siguen disponibles sin internet."
+                            } else {
+                                withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val key = keyStore.readApiKey()
+                                            ?: throw IllegalStateException("Configura primero tu clave API.")
+                                        askGemini(message, key)
+                                    }.getOrElse { it.message ?: "No se pudo completar la solicitud." }
+                                }
                             }
                             busy = false
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (busy) "CONSULTANDO..." else "ENVIAR")
+                    Text(if (busy) "PROCESANDO..." else "ENVIAR")
                 }
                 Spacer(Modifier.height(14.dp))
                 Surface(color = Color(0xFF102333), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
@@ -136,7 +146,7 @@ private fun JarvisScreen() {
                 }
                 Spacer(Modifier.height(22.dp))
                 Text(
-                    "Conexión directa con Google Gemini. La clave se cifra en este dispositivo mediante Android Keystore.",
+                    "Las funciones locales se ejecutan en el teléfono. Gemini se utiliza solo para preguntas que requieren IA en línea.",
                     color = Color(0xFF8CAFC0), fontSize = 11.sp
                 )
                 Spacer(Modifier.height(20.dp))
@@ -150,7 +160,7 @@ private fun JarvisScreen() {
             title = { Text("Configuración de Gemini") },
             text = {
                 Column {
-                    Text("Introduce tu clave API. Se guardará cifrada en este teléfono y no se enviará a Cloudflare ni se incluirá en el APK.")
+                    Text("Gemini es opcional para las funciones locales. Si introduces una clave, se guardará cifrada en este teléfono.")
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
                         value = apiKeyInput,
@@ -173,7 +183,7 @@ private fun JarvisScreen() {
                         runCatching { keyStore.saveApiKey(apiKeyInput) }
                             .onSuccess {
                                 hasApiKey = true
-                                answer = "Clave guardada de forma cifrada. JARVIS está listo para probar Gemini."
+                                answer = "Clave guardada de forma cifrada. Las funciones locales están disponibles incluso sin Gemini."
                                 showSettings = false
                                 apiKeyInput = ""
                             }
@@ -190,7 +200,7 @@ private fun JarvisScreen() {
                             keyStore.clearApiKey()
                             hasApiKey = false
                             apiKeyInput = ""
-                            answer = "Clave eliminada del almacenamiento local."
+                            answer = "Clave eliminada. JARVIS continuará funcionando con sus comandos locales."
                             showSettings = false
                         }) { Text("ELIMINAR") }
                     }
