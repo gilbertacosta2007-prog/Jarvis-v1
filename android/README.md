@@ -2,21 +2,19 @@
 
 Aplicación Android nativa de JARVIS, desarrollada con Kotlin y Jetpack Compose.
 
-## Conexión con inteligencia artificial
+## Conexión directa con Google Gemini
 
-La aplicación envía los mensajes al Cloudflare Worker de JARVIS:
+La aplicación Android realiza las solicitudes directamente a la API REST de Gemini (generateContent) mediante HTTPS. No necesita Cloudflare Worker, FreeLLMAPI, Node.js ni Termux para conversar con el modelo.
 
-`https://jarvis-v1.gilbertacosta2007.workers.dev/`
+En el primer uso, abre CONFIGURAR CLAVE API e introduce tu clave de Gemini. La clave se cifra en el dispositivo con AES-GCM y una clave generada y protegida por Android Keystore. El texto de la clave no se guarda en SharedPreferences ni en el repositorio. Puedes eliminarla desde la misma pantalla de configuración.
 
-El Worker se comunica con Google Gemini y devuelve la respuesta a la aplicación. La clave `GEMINI_API_KEY` permanece como secreto en Cloudflare; no se incluye en el APK, en GitHub ni en el código Android.
+Modelo configurado: gemini-3.8-flash.
 
-La app no requiere FreeLLMAPI, Node.js, Termux, una clave unificada ni configurar una URL manualmente. Solo necesita conexión a Internet.
+## Aviso de seguridad importante
 
-## Configuración del Worker
+El cifrado local protege la clave almacenada en reposo, pero no convierte una clave de API incluida o utilizada por una aplicación cliente en un secreto imposible de extraer. Una persona con control técnico del dispositivo, acceso al proceso de la app o una versión modificada podría recuperar o reutilizar la clave. No compartas el APK con otras personas si utiliza tu clave personal; revisa periódicamente el uso y las cuotas en Google AI Studio. No publiques la clave en GitHub, capturas, mensajes ni registros.
 
-En Cloudflare, el Worker debe tener configurado el secreto `GEMINI_API_KEY` y estar desplegado con el archivo `worker.js` del repositorio. Nunca escribas la clave en archivos del repositorio ni la compartas en capturas o mensajes.
-
-**Nota de seguridad:** el endpoint actual del Worker no autentica individualmente a cada instalación de la app. CORS no es un mecanismo de autenticación para aplicaciones móviles. Antes de distribuir públicamente el APK, añade límites de solicitudes y protección contra abuso en Cloudflare. Mantén el uso dentro de los límites gratuitos y no habilites facturación sin revisarlo con tu padre, madre o tutor.
+La aplicación envía la clave directamente a Google mediante HTTPS en el encabezado x-goog-api-key. No la envía a Cloudflare. No habilites facturación ni límites de gasto sin revisarlo con tu padre, madre o tutor.
 
 ## Construcción
 
@@ -24,7 +22,7 @@ GitHub Actions compila la variante APK de depuración. La app requiere Android 8
 
 ## Próximas etapas
 
-1. Probar la conversación de texto con Gemini.
+1. Probar la conversación de texto con Gemini desde el teléfono.
 2. Añadir reconocimiento y síntesis de voz.
 3. Evaluar activación por palabra clave, teniendo en cuenta batería y restricciones de Android.
 4. Añadir memoria local con controles para consultar y borrar datos.
