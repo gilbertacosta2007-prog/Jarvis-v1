@@ -1,6 +1,13 @@
 package com.jarvis.assistant
 
 import android.os.Bundle
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -59,6 +66,14 @@ private fun JarvisScreen() {
     var showSettings by remember { mutableStateOf(false) }
     var apiKeyInput by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    var voiceActive by remember { mutableStateOf(false) }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            ContextCompat.startForegroundService(context, Intent(context, VoiceListeningService::class.java))
+            voiceActive = true
+            answer = "Escucha activada. Di «Hola, JARVIS» para comenzar."
+        } else answer = "Necesito permiso de micrófono para reconocer tu voz."
+    }
 
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = background) {
@@ -100,6 +115,24 @@ private fun JarvisScreen() {
                 TextButton(onClick = { apiKeyInput = ""; showSettings = true }) {
                     Text(if (hasApiKey) "CONFIGURAR CLAVE API" else "CONECTAR GEMINI (OPCIONAL)", color = cyan)
                 }
+                Spacer(Modifier.height(12.dp))
+                Text("CONTROL POR VOZ", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
+                Text("La escucha continúa sobre otras aplicaciones mediante un servicio visible de Android.", color = Color(0xFF8CAFC0), fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        if (voiceActive) {
+                            context.stopService(Intent(context, VoiceListeningService::class.java))
+                            voiceActive = false
+                            answer = "Reconocimiento de voz detenido."
+                        } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            ContextCompat.startForegroundService(context, Intent(context, VoiceListeningService::class.java))
+                            voiceActive = true
+                            answer = "Escucha activada. Di «Hola, JARVIS» para comenzar."
+                        } else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (voiceActive) "DETENER ESCUCHA" else "ACTIVAR ESCUCHA") }
                 Spacer(Modifier.height(12.dp))
                 Text("CONSULTAR A JARVIS", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
