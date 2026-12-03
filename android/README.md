@@ -28,3 +28,6 @@ La app Android ahora implementa un cliente OpenAI-compatible para `POST /v1/chat
 FreeLLMAPI no es una API pública alojada automáticamente: debe ejecutarse en un equipo o en Termux en el mismo teléfono. En Termux, sigue la guía oficial del proyecto y deja el servidor activo. La URL predeterminada para la app en el mismo teléfono es `http://127.0.0.1:3001/v1`. Genera la clave unificada desde la página Keys del panel de FreeLLMAPI.
 
 La app no almacena ni solicita las claves individuales de Google, Groq u otros proveedores. Esas se configuran directamente en FreeLLMAPI.
+
+## HTTP local durante desarrollo
+El manifiesto de `app/src/debug/AndroidManifest.xml` permite tráfico HTTP únicamente en la variante **debug**, para que el APK de pruebas pueda conectarse al servidor FreeLLMAPI local de Termux en `http://127.0.0.1:3001/v1`. La variante de lanzamiento no hereda este permiso y conserva la protección predeterminada de Android contra tráfico HTTP sin cifrar. Para un servidor remoto, usa HTTPS.
