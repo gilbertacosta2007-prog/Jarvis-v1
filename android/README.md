@@ -1,30 +1,33 @@
 # JARVIS para Android
 
-Este directorio inicia la versión Android nativa de JARVIS. Se mantiene separada del prototipo web actual.
+Aplicación Android nativa de JARVIS, desarrollada con Kotlin y Jetpack Compose.
 
-## Estado: etapa 1 — base de la aplicación
-- Proyecto Android nativo con Kotlin y Jetpack Compose.
-- Pantalla inicial futurista.
-- Identificador: `com.jarvis.assistant`.
-- Android mínimo: 8.0 (API 26).
-- No contiene claves API ni permisos sensibles todavía.
+## Conexión con inteligencia artificial
 
-## Próximos módulos
-1. Motor de conversación conectado al Worker seguro de Gemini.
-2. Voz: reconocimiento y síntesis.
-3. Activación por palabra clave, sujeta a las restricciones de Android y al consumo de batería.
-4. Memoria local con controles para consultar y borrar datos.
-5. Captura de pantalla mediante MediaProjection, siempre iniciada con permiso del usuario.
-6. Automatización mediante AccessibilityService, activada explícitamente por el usuario.
-7. Confirmación obligatoria antes de enviar, comprar, borrar o cambiar ajustes sensibles.
+La aplicación envía los mensajes al Cloudflare Worker de JARVIS:
+
+`https://jarvis-v1.gilbertacosta2007.workers.dev/`
+
+El Worker se comunica con Google Gemini y devuelve la respuesta a la aplicación. La clave `GEMINI_API_KEY` permanece como secreto en Cloudflare; no se incluye en el APK, en GitHub ni en el código Android.
+
+La app no requiere FreeLLMAPI, Node.js, Termux, una clave unificada ni configurar una URL manualmente. Solo necesita conexión a Internet.
+
+## Configuración del Worker
+
+En Cloudflare, el Worker debe tener configurado el secreto `GEMINI_API_KEY` y estar desplegado con el archivo `worker.js` del repositorio. Nunca escribas la clave en archivos del repositorio ni la compartas en capturas o mensajes.
+
+**Nota de seguridad:** el endpoint actual del Worker no autentica individualmente a cada instalación de la app. CORS no es un mecanismo de autenticación para aplicaciones móviles. Antes de distribuir públicamente el APK, añade límites de solicitudes y protección contra abuso en Cloudflare. Mantén el uso dentro de los límites gratuitos y no habilites facturación sin revisarlo con tu padre, madre o tutor.
 
 ## Construcción
-El workflow de GitHub Actions compila un APK de depuración. No se deben guardar claves API en el repositorio. La clave de Gemini debe permanecer en el Worker.
 
+GitHub Actions compila la variante APK de depuración. La app requiere Android 8.0 (API 26) o posterior.
 
-## Motor multimodelo FreeLLMAPI
-La app Android ahora implementa un cliente OpenAI-compatible para `POST /v1/chat/completions`. Usa el modelo `auto` para que el router seleccione proveedores y aplique su fallback. La URL del servidor y la clave unificada se configuran dentro de la app; la clave se cifra con Android Keystore y no se incluye en Git.
+## Próximas etapas
 
-FreeLLMAPI no es una API pública alojada automáticamente: debe ejecutarse en un equipo o en Termux en el mismo teléfono. En Termux, sigue la guía oficial del proyecto y deja el servidor activo. La URL predeterminada para la app en el mismo teléfono es `http://127.0.0.1:3001/v1`. Genera la clave unificada desde la página Keys del panel de FreeLLMAPI.
-
-La app no almacena ni solicita las claves individuales de Google, Groq u otros proveedores. Esas se configuran directamente en FreeLLMAPI.
+1. Probar la conversación de texto con Gemini.
+2. Añadir reconocimiento y síntesis de voz.
+3. Evaluar activación por palabra clave, teniendo en cuenta batería y restricciones de Android.
+4. Añadir memoria local con controles para consultar y borrar datos.
+5. Implementar captura de pantalla mediante MediaProjection, siempre con permiso del usuario.
+6. Implementar automatización mediante AccessibilityService, activada explícitamente por el usuario.
+7. Solicitar confirmación antes de enviar, comprar, borrar o modificar ajustes sensibles.
