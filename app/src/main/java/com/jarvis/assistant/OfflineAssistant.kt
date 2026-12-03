@@ -81,9 +81,9 @@ object OfflineAssistant {
         else if (!value.firstOrNull().let { it?.isDigit() == true || it == '(' || it == '-' }) return null
 
         value = value
-            .replace(" por ", "*")
             .replace(" multiplicado por ", "*")
             .replace(" dividido entre ", "/")
+            .replace(" por ", "*")
             .replace(" entre ", "/")
             .replace(" mas ", "+")
             .replace(" menos ", "-")
@@ -100,9 +100,12 @@ object OfflineAssistant {
             .replace("\\p{Mn}+".toRegex(), "")
             .trim()
 
-    private fun formatNumber(value: Double): String =
-        if (value.isFinite() && value == value.toLong().toDouble()) value.toLong().toString()
-        else String.format(Locale.getDefault(), "%.4f", value).trimEnd('0').trimEnd(',')
+    private fun formatNumber(value: Double): String {
+        if (value.isFinite() && value == value.toLong().toDouble()) return value.toLong().toString()
+        return String.format(Locale.getDefault(), "%.4f", value)
+            .trimEnd('0')
+            .trimEnd('.', ',')
+    }
 
     private class ArithmeticParser(private val input: String) {
         private var position = 0
